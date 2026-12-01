@@ -1,20 +1,14 @@
-import { Service, ServiceCharacteristicChange, ServiceEventTypes } from 'homebridge';
+import { ServiceCharacteristicChange, ServiceEventTypes } from 'homebridge';
 import BaseAccessory from './BaseAccessory';
 import { configureCurrentPosition } from './characteristic/CurrentPosition';
 import { configurePositionState, configurePositionStateByPosition, ControlRange } from './characteristic/PositionState';
 import { configureTargetPosition } from './characteristic/TargetPosition';
-import {
-  TuyaDeviceSchema,
-  TuyaDeviceSchemaEnumProperty,
-  TuyaDeviceSchemaIntegerProperty,
-  TuyaDeviceSchemaMode,
-} from '../device/TuyaDevice';
+import { TuyaDeviceSchema } from '../device/TuyaDevice';
 import { configureObstructionDetected } from './characteristic/ObstructionDetected';
 
 const SCHEMA_CODE = [
   {
     NAME : 'control',
-    TARGET_CONTROL: ['control', 'mach_operate'],
     TARGET_POSITION_CONTROL: ['work_state', 'control', 'mach_operate'],
     TARGET_POSITION_PERCENT: ['percent_control', 'position'],
     CONTROL_BACK: ['control_back_mode', 'control_back', 'opposite'],
@@ -23,7 +17,6 @@ const SCHEMA_CODE = [
   },
   {
     NAME : 'control_2',
-    TARGET_CONTROL: ['control2', 'mach_operate'],
     TARGET_POSITION_CONTROL: ['work_state2', 'control_2', 'mach_operate'],
     TARGET_POSITION_PERCENT: ['percent_control_2', 'position'],
     CONTROL_BACK: ['control_back_mode', 'control_back'],
@@ -117,15 +110,6 @@ export default class WindowCoveringAccessory extends BaseAccessory {
         service,
         this.getSchema(...SCHEMA_CODE[i].OBSTRUCTION_DETECTED),
       );
-
-      const currentPositionSchema = this.getSchema(...SCHEMA_CODE[i].CURRENT_POSITION_PERCENT);
-      if (!currentPositionSchema) {
-        this.currentPositionSchemaSupplmentation(
-          service,
-          this.getSchema(...SCHEMA_CODE[i].TARGET_POSITION_PERCENT),
-          this.getSchema(...SCHEMA_CODE[i].TARGET_CONTROL),
-        );
-      }
     }
   }
 
@@ -146,80 +130,6 @@ export default class WindowCoveringAccessory extends BaseAccessory {
       default:
         break;
     }
-  }
-
-  // Since the position state may not return the correct value when there is no current position, adjustments are made.
-  currentPositionSchemaSupplmentation(service: Service, targetPositionSchema?: TuyaDeviceSchema, controlSchema?: TuyaDeviceSchema) {
-    if (!targetPositionSchema || !controlSchema) {
-      return;
-    }
-    const controlProperty = controlSchema.property as TuyaDeviceSchemaEnumProperty;
-    if (controlProperty.range) {
-      const range = controlProperty.range;
-      if (!range.some(state => ControlRange.Stop.includes(state as (typeof ControlRange.Stop)[number]))) {
-        return;
-      }
-      if (controlSchema.mode !== TuyaDeviceSchemaMode.READ_WRITE) {
-        return;
-      }
-    }
-    this.observeControlState(service, targetPositionSchema, controlSchema);
-  }
-
-  observeControlState(service: Service, targetPositionSchema: TuyaDeviceSchema, controlSchema: TuyaDeviceSchema) {
-    const controlState = (this.getStatus(controlSchema.code)?.value as string) ?? '';
-    if (ControlRange.Stop.includes(controlState as (typeof ControlRange.Stop)[number])) {
-      setTimeout(() => this.observeControlState(service, targetPositionSchema, controlSchema), 500);
-      return;
-    }
-    if (service.getCharacteristic(this.Characteristic.PositionState).value === this.Characteristic.PositionState.STOPPED) {
-      setTimeout(() => this.observeControlState(service, targetPositionSchema, controlSchema), 500);
-      return;
-    }
-
-    const positionProperty = targetPositionSchema.property as TuyaDeviceSchemaIntegerProperty;
-    const targetPosition = (this.getStatus(targetPositionSchema.code)?.value as number) ?? 0;
-    const step = positionProperty.step;
-    const max = positionProperty.max;
-    const min = positionProperty.min;
-
-    let dummyPreviousPositionValue = 0;
-
-    if (ControlRange.Open.includes(controlState as (typeof ControlRange.Open)[number])) {
-      dummyPreviousPositionValue = this.isOpposite ? (targetPosition + step) : (targetPosition - step);
-    } else if (ControlRange.Close.includes(controlState as (typeof ControlRange.Close)[number])) {
-      dummyPreviousPositionValue = this.isOpposite ? (targetPosition - step) : (targetPosition + step);
-    }
-
-    dummyPreviousPositionValue = Math.max(min, Math.min(max, dummyPreviousPositionValue));
-
-    // Make it appear as though the value has changed.
-    service.getCharacteristic(this.Characteristic.CurrentPosition).updateValue(dummyPreviousPositionValue);
-    const updateHomeApp = (loopCount) => {
-      const controlState = this.getStatus(controlSchema.code);
-      if (ControlRange.Stop.includes(controlState?.value as (typeof ControlRange.Stop)[number])) {
-        setTimeout(() => this.observeControlState(service, targetPositionSchema, controlSchema), 500);
-        return;
-      }
-      if (service.getCharacteristic(this.Characteristic.PositionState).value === this.Characteristic.PositionState.STOPPED) {
-        setTimeout(() => this.observeControlState(service, targetPositionSchema, controlSchema), 500);
-        return;
-      }
-      //
-      service.getCharacteristic(this.Characteristic.TargetPosition).setValue(targetPosition);
-      service.getCharacteristic(this.Characteristic.CurrentPosition).updateValue(targetPosition);
-      if (0 < loopCount) {
-        setTimeout(() => updateHomeApp(--loopCount), 500);
-      } else {
-        this.log.warn('updating position state to STOPPED.');
-        service.getCharacteristic(this.Characteristic.PositionState).updateValue(this.Characteristic.PositionState.STOPPED);
-        const controlProperty = controlSchema.property as TuyaDeviceSchemaEnumProperty;
-        const stop = controlProperty.range.find(state => ControlRange.Stop.includes(state as (typeof ControlRange.Stop)[number]));
-        this.sendCommands([{ code: controlSchema.code, value: stop ?? ControlRange.Stop[0] }], true);
-        setTimeout(() => this.observeControlState(service, targetPositionSchema, controlSchema), 500);
-      }
-    };
-    setTimeout(() => updateHomeApp(10), 500);
   }
 
   isOppositePositionDevice(positionStateSchema?: TuyaDeviceSchema, currentPositionSchema?: TuyaDeviceSchema) {

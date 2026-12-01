@@ -277,7 +277,7 @@ After transform value using `onGet` and `onSet`, and new range in `property`, it
 
 ### Reverse curtain motor's on/off state
 
-Most curtain motor have "reverse mode" setting in the Tuya App, if you don't have this, you can reverse `percent_control`/`position` and `percent_state` in the plugin config:
+If the Tuya position percentage is opposite to HomeKit (for example, Tuya reports 100% when fully closed), set `reversePosition` for that device. This changes the HomeKit-to-Tuya percentage mapping without changing the motor direction in the Tuya app:
 
 ```js
 {
@@ -285,19 +285,13 @@ Most curtain motor have "reverse mode" setting in the Tuya App, if you don't hav
     // ...
     "deviceOverrides": [{
       "id": "{device_id}",
-      "schema": [{
-        "code": "percent_control",
-        "onGet": "(100 - value)",
-        "onSet": "(100 - value)"
-      }, {
-        "code": "percent_state",
-        "onGet": "(100 - value)",
-        "onSet": "(100 - value)"
-      }]
+      "reversePosition": true
     }]
   }
 }
 ```
+
+When using `reversePosition`, remove any `onGet`/`onSet` overrides that already invert the same position datapoints, to avoid applying the reversal twice.
 
 ### Set an offset for the device’s status value.
 

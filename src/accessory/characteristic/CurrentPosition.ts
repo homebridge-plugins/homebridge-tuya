@@ -1,5 +1,5 @@
 import { CharacteristicProps, Service } from 'homebridge';
-import { TuyaDeviceSchema, TuyaDeviceSchemaEnumProperty } from '../../device/TuyaDevice';
+import { TuyaDeviceSchema } from '../../device/TuyaDevice';
 import BaseAccessory from '../BaseAccessory';
 import { limit, toHapProperty } from '../../util/util';
 import { ControlRange } from './PositionState';
@@ -13,7 +13,7 @@ export function configureCurrentPosition(
 
   if (!!percentSchema && !!controlSchema) {
     accessory.log.debug('_configureCurrentPositionWithPositionStateControl');
-    return _configureCurrentPositionWithPositionStateControl(accessory, service, percentSchema, controlSchema);
+    return _configureCurrentPositionWithPositionStateControl(accessory, service, percentSchema);
   } else if (percentSchema) {
     accessory.log.debug('_configureCurrentPosition');
     return _configureCurrentPosition(accessory, service, percentSchema);
@@ -89,7 +89,6 @@ function _configureCurrentPositionWithPositionStateControl(
   accessory: BaseAccessory,
   service: Service,
   percentSchema: TuyaDeviceSchema,
-  controlSchema: TuyaDeviceSchema,
 ) {
 
   const hapProps = toHapProperty(percentSchema.property) as CharacteristicProps;
@@ -114,13 +113,6 @@ function _configureCurrentPositionWithPositionStateControl(
           accessory.Characteristic.PositionState,
           accessory.Characteristic.PositionState.STOPPED,
         );
-        const status = accessory.getStatus(controlSchema.code);
-        const range = (controlSchema.property as TuyaDeviceSchemaEnumProperty).range ?? [];
-        const stopped = range.find(state => ControlRange.Stop.includes(state as (typeof ControlRange.Stop)[number]))!;
-        accessory.log.debug(`status:${status?.value}, newValue:${newValue}`);
-        if (status?.value !== stopped) {
-          accessory.sendCommands([{ code: controlSchema.code, value: stopped }], true);
-        }
       } else if ((newValue || 0) < (oldValue || 0)) {
         service.updateCharacteristic(
           accessory.Characteristic.PositionState,
