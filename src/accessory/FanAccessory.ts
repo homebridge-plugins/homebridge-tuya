@@ -1,8 +1,9 @@
-import { TuyaDeviceSchemaType } from '../device/TuyaDevice';
+import { TuyaDeviceSchemaMode, TuyaDeviceSchemaType } from '../device/TuyaDevice';
 import BaseAccessory from './BaseAccessory';
 import { configureActive } from './characteristic/Active';
 import { configureLight } from './characteristic/Light';
 import { configureLockPhysicalControls } from './characteristic/LockPhysicalControls';
+import { configureName } from './characteristic/Name';
 import { configureOn } from './characteristic/On';
 import { configureRotationSpeed } from './characteristic/RotationSpeed';
 import { configureSwingMode } from './characteristic/SwingMode';
@@ -53,6 +54,7 @@ export default class FanAccessory extends BaseAccessory {
     }
 
     this.configureRotationDirection();
+    this.configureFanSound();
 
     // Dual-light: two independent light channels (warm + white)
     const warmOn = this.getSchema('light');
@@ -131,6 +133,31 @@ export default class FanAccessory extends BaseAccessory {
       return schema;
     }
     return undefined;
+  }
+
+  private configureFanSound() {
+    const code = 'fan_beep';
+    const existing = this.accessory.getServiceById(this.Service.Switch, code);
+    const config = this.platform.getDeviceSchemaConfig(this.device, code);
+    if (config?.extra && !config.hidden) {
+      // The extra feature adapter owns this switch.
+      return;
+    }
+
+    // Looking up an unsupported schema marks it as handled and hides automatic extras.
+    const raw = this.device.schema.find(item => item.code === (config?.code ?? code));
+    const schema = raw?.mode === TuyaDeviceSchemaMode.READ_WRITE
+      && (config?.type ?? raw.type) === TuyaDeviceSchemaType.Boolean
+      ? this.getSchema(code)
+      : undefined;
+    if (!schema) {
+      existing && this.accessory.removeService(existing);
+      return;
+    }
+
+    const service = existing || this.accessory.addService(this.Service.Switch, 'Sound', code);
+    configureName(this, service, 'Sound');
+    configureOn(this, service, schema);
   }
 
   configureRotationDirection() {
