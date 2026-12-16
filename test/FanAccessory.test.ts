@@ -84,6 +84,8 @@ describe('FanAccessory', () => {
         deviceID: 'test-device-id',
       },
       services: [],
+      getServiceById: jest.fn((type: any, subtype: string) =>
+        mockAccessory.services.find((service: any) => service.subtype === subtype)),
       getService: jest.fn((name: string) => {
         return mockAccessory.services.find((s: any) => s.displayName === name || s.UUID === name);
       }),
@@ -98,6 +100,8 @@ describe('FanAccessory', () => {
             setProps: jest.fn().mockReturnThis(),
             updateValue: jest.fn().mockReturnThis(),
           })),
+          testCharacteristic: jest.fn(() => false),
+          addOptionalCharacteristic: jest.fn(),
           setCharacteristic: jest.fn().mockReturnThis(),
         };
         mockAccessory.services.push(service);
@@ -143,6 +147,45 @@ describe('FanAccessory', () => {
     fanAccessory.configureServices();
     return fanAccessory;
   }
+
+  describe('fan sound', () => {
+    test('reuses a dedicated switch alongside a light without sending a startup command', () => {
+      const fan = setupAndConfigure(['switch', 'fan_beep', 'light']);
+      fan.configureServices();
+      const switches = mockAccessory.services.filter((service: any) => service.subtype === 'fan_beep');
+      expect(switches).toHaveLength(1);
+      expect(mockConfigureOn).toHaveBeenCalledWith(fan, switches[0], expect.objectContaining({ code: 'fan_beep' }));
+      expect(mockConfigureOn).toHaveBeenCalledWith(fan, undefined, expect.objectContaining({ code: 'light' }));
+      expect(mockDeviceManager.sendCommands).not.toHaveBeenCalled();
+    });
+
+    test('respects hidden and explicitly configured extra switches', () => {
+      for (const config of [{ hidden: true }, { extra: true }]) {
+        mockPlatform.getDeviceSchemaConfig.mockImplementation((_: unknown, code: string) =>
+          code === 'fan_beep' ? { code, ...config } : undefined);
+        setupAndConfigure(['switch', 'fan_beep']);
+        expect(mockAccessory.addService).not.toHaveBeenCalledWith(mockAPI.hap.Service.Switch, 'Sound', 'fan_beep');
+      }
+    });
+
+    test('leaves non-boolean beep data available for automatic extra features', () => {
+      const device = createMockDevice(['switch', 'fan_beep']);
+      device.schema.find(schema => schema.code === 'fan_beep')!.type = TuyaDeviceSchemaType.Enum;
+      mockDeviceManager.getDevice.mockReturnValue(device);
+      const fan = new FanAccessory(mockPlatform, mockAccessory);
+      fan.configureServices();
+      expect(fan.supportedDPs.has('fan_beep')).toBe(false);
+      expect(mockAccessory.getServiceById(mockAPI.hap.Service.Switch, 'fan_beep')).toBeUndefined();
+    });
+
+    test('removes a cached switch if the beep setting becomes read-only', () => {
+      const fan = setupAndConfigure(['switch', 'fan_beep']);
+      const service = mockAccessory.getServiceById(mockAPI.hap.Service.Switch, 'fan_beep');
+      fan.device.schema.find(schema => schema.code === 'fan_beep')!.mode = TuyaDeviceSchemaMode.READ_ONLY;
+      fan.configureServices();
+      expect(mockAccessory.removeService).toHaveBeenCalledWith(service);
+    });
+  });
 
   function getDualLightServices() {
     return mockAccessory.addService.mock.calls.filter((call: any[]) =>

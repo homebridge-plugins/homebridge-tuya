@@ -46,7 +46,8 @@ describe('configureRotationSpeed', () => {
       return getHandler();
     })).toEqual([25, 50, 75, 100]);
 
-    for (const [percent, level] of [[25, 1], [50, 2], [75, 3], [100, 4]]) {
+    const cases = [[1, 1], [25, 1], [37, 1], [38, 2], [49, 2], [50, 2], [74, 3], [75, 3], [99, 4], [100, 4]];
+    for (const [percent, level] of cases) {
       await setHandler(percent);
       expect(sendCommands).toHaveBeenLastCalledWith(
         [{ code: 'fan_speed_percent', value: level }],
@@ -55,7 +56,11 @@ describe('configureRotationSpeed', () => {
     }
 
     await setHandler(0);
-    expect(sendCommands).toHaveBeenCalledTimes(4);
+    expect(sendCommands).toHaveBeenCalledTimes(cases.length);
+
+    configureRotationSpeed(accessory, service as never, { ...schema, code: 'fan_speed' });
+    await setHandler(49);
+    expect(sendCommands).toHaveBeenLastCalledWith([{ code: 'fan_speed', value: 1 }], true);
   });
 });
 
