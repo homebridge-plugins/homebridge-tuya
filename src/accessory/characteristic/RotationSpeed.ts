@@ -43,6 +43,8 @@ function configureRotationSpeedInteger(
   const hapProperty = toHapProperty(property) as PartialAllowingNull<CharacteristicProps>;
   const rotationSpeedProperty = integerToPercentageProperty(property);
 
+  const fourLevelFan = schema.code === 'fan_speed_percent'
+    && property.min === 1 && property.max === 4 && property.step === 1 && property.scale === 0;
   const multiple = Math.pow(10, property.scale);
 
   const onGetHandler = () => {
@@ -64,7 +66,10 @@ function configureRotationSpeedInteger(
       if (!Number.isFinite(percent) || percent <= 0) {
         return;
       }
-      const hapLevel = Math.floor(percent / rotationSpeedProperty.minStep!);
+      // A slider value just below a detent (e.g. 49%) should select the nearest level.
+      const hapLevel = fourLevelFan
+        ? limit(Math.round(percent / rotationSpeedProperty.minStep!), 1, 4)
+        : Math.floor(percent / rotationSpeedProperty.minStep!);
       const speed = hapLevel * hapProperty.minStep! * multiple;
       await accessory.sendCommands([{ code: schema.code, value: speed }], true);
     })
