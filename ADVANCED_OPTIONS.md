@@ -22,6 +22,7 @@ Before configuring, you may need to:
 - `adaptiveLighting` - **optional**: Adaptive Lighting. Defaults to `false`. Not all light device support this feature, please use it on demand.
 - `addExtraFeaturesAutomatically` - **optional**: Automatically expose supported read/write datapoints that are not used by the standard accessory as extra HomeKit services. Boolean datapoints are exposed as switches, Enum datapoints as switches for their available values, and Integer datapoints as sliders. Defaults to `false`.
 - `garageDoorUseContactSensorForState` - **optional**: For garage door controllers. When `true`, `CurrentDoorState` and `TargetDoorState` reads use `doorcontact_state` only, while set commands still use `switch_1`. Defaults to `false`.
+- `disableCameraStreaming` - **optional**: For cameras. When `true`, skips the HomeKit camera streaming controller while preserving motion detection and other supported controls (such as the motion switch, doorbell and floodlight). Defaults to `false`.
 - `schema` - **optional**: An array of schema overriding config objects, used for describing datapoint (DP). When your device has non-standard DP, you need to transform them manually with configuration. Each element in the schema array is described as follows:
   - `code` - **required**: DP code.
   - `newCode` - **optional**: New DP code.
@@ -63,6 +64,23 @@ Just the same way as changing category code.
   }
 }
 ```
+
+### Expose camera motion without video
+
+Use this when video is provided by another HomeKit camera integration but Tuya motion events are still needed.
+
+```json
+{
+  "options": {
+    "deviceOverrides": [{
+      "id": "your_camera_device_id",
+      "disableCameraStreaming": true
+    }]
+  }
+}
+```
+
+Restart Homebridge after changing this setting. If the Home app still shows an old camera tile, remove only that device's cached accessory in the Homebridge UI and restart again.
 
 ### Hide DP
 
