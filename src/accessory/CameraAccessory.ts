@@ -29,9 +29,29 @@ export default class CameraAccessory extends BaseAccessory {
 
   configureServices() {
     this.configureDoorbell();
-    this.configureCamera();
+    if (this.platform.getDeviceConfig(this.device)?.disableCameraStreaming === true) {
+      this.removeCameraServices();
+    } else {
+      this.configureCamera();
+    }
     this.configureMotion();
     this.configureFloodLight();
+  }
+
+  private removeCameraServices() {
+    // Camera controller services may have been restored from the accessory cache.
+    // Keep the separately configured motion, doorbell and floodlight services.
+    const cameraServiceUUIDs = new Set([
+      this.Service.CameraRTPStreamManagement.UUID,
+      this.Service.Microphone.UUID,
+      this.Service.Speaker.UUID,
+    ]);
+
+    for (const service of [...this.accessory.services]) {
+      if (cameraServiceUUIDs.has(service.UUID)) {
+        this.accessory.removeService(service);
+      }
+    }
   }
 
   configureMotion() {

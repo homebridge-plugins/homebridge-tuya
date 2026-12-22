@@ -156,6 +156,14 @@
                                         "functionBody": "return (model.options && model.options.deviceOverrides && model.options.deviceOverrides[arrayIndices[0]].category === 'ckmkzq');"
                                     }
                                 },
+                                "disableCameraStreaming": {
+                                    "title": "Disable Camera Streaming",
+                                    "description": "Do not expose camera video or audio in HomeKit. Motion detection and other supported camera controls remain available.",
+                                    "type": "boolean",
+                                    "condition": {
+                                        "functionBody": "return (model.options && model.options.deviceOverrides);"
+                                    }
+                                },
                                 "schema": {
                                     "title": "Schema Overriding Configs",
                                     "type": "array",
@@ -565,6 +573,9 @@
                                 },
                                 {
                                     "key": "options.deviceOverrides[].garageDoorUseContactSensorForState"
+                                },
+                                {
+                                    "key": "options.deviceOverrides[].disableCameraStreaming"
                                 },
                                 {
                                     "key": "options.deviceOverrides[].schema",

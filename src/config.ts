@@ -21,6 +21,7 @@ export interface TuyaPlatformDeviceConfig {
   adaptiveLighting?: boolean;
   addExtraFeaturesAutomatically?: boolean;
   garageDoorUseContactSensorForState?: boolean;
+  disableCameraStreaming?: boolean;
 }
 
 export interface TuyaPlatformServiceInformationConfig {
