@@ -82,6 +82,28 @@ An example of hide camera's floodlight (`floodlight_switch`):
 }
 ```
 
+### Hide a camera's motion enable switch
+
+To keep motion detection in HomeKit without exposing a switch that enables or disables it,
+hide the `motion_switch` schema. This also removes any previously cached motion enable
+switch without removing the motion sensor. The actual device setting remains unchanged.
+
+```json
+{
+  "options": {
+    "deviceOverrides": [{
+      "id": "{device_id}",
+      "schema": [{
+        "code": "motion_switch",
+        "hidden": true
+      }]
+    }]
+  }
+}
+```
+
+Keep motion detection enabled on the device for motion events to continue.
+
 ### Enable Adaptive Lighting
 
 ```js
