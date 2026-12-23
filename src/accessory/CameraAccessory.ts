@@ -41,6 +41,19 @@ export default class CameraAccessory extends BaseAccessory {
         || this.accessory.addService(this.Service.Switch, onSchema.code, onSchema.code);
 
       configureOn(this, onService, onSchema);
+    } else {
+      // A schema override can hide the motion enable switch. Remove only that
+      // switch from the restored cache, not the motion detection service.
+      for (const code of SCHEMA_CODE.MOTION_ON) {
+        if (this.platform.getDeviceSchemaConfig(this.device, code)?.hidden !== true) {
+          continue;
+        }
+        for (const service of [...this.accessory.services]) {
+          if (service.UUID === this.Service.Switch.UUID && service.subtype?.toLowerCase() === code.toLowerCase()) {
+            this.accessory.removeService(service);
+          }
+        }
+      }
     }
 
     this.getMotionService().setCharacteristic(this.Characteristic.MotionDetected, false);
